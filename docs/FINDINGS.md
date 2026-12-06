@@ -21,3 +21,6 @@
 - Old password value unknown, so not tested directly; old hash/plaintext secrets were replaced/removed and SESSION_SECRET rotated.
 - Repo is public; no password or token committed. Actions secrets (names): CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEW_DASHBOARD_PASSWORD.
 - host-frontend/ not created: this host does not require a front-end.
+
+## 2026-12-06T15:17:03Z TikTok patch F0 access
+- Authenticated GitHub REST GET returned HTTP 200: public repo, default branch main. Public HTTPS clone succeeded. Develop on a feature branch; no frontend required. Findings append-only.

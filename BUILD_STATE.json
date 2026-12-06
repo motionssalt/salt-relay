@@ -125,5 +125,35 @@
     ],
     "last_updated": "2026-12-06T12:54:43.022507+00:00",
     "live_url": "https://salt-relay-api.motionssalt.workers.dev"
+  },
+  "tiktok_patch": {
+    "goal": "720p60 and local audio-tail patch",
+    "status": "in_progress",
+    "queue": [
+      {
+        "id": "F0",
+        "status": "in_progress"
+      },
+      {
+        "id": "F1",
+        "status": "pending"
+      },
+      {
+        "id": "F2",
+        "status": "pending"
+      },
+      {
+        "id": "F3",
+        "status": "pending"
+      },
+      {
+        "id": "F4",
+        "status": "pending"
+      }
+    ],
+    "decisions": [
+      "Feature branch; no host frontend or deployment credentials needed."
+    ],
+    "known_issues": []
   }
 }
