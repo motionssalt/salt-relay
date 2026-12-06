@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   process-and-package:
-    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
+    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run && github.ref_name == github.event.repository.default_branch
     permissions:
       contents: write
     runs-on: ubuntu-24.04

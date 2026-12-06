@@ -73,6 +73,13 @@ class RewriteTests(unittest.TestCase):
         # only; it must not replace the strict production validation.
         m.run(['ffmpeg','-v','error','-xerror','-i',str(candidate),'-af','channelmap=map=0|1:channel_layout=stereo','-f','null','-'])
 
+    def test_rejects_a_real_fragmented_mp4(self):
+        dest = self.base/"fragmented.mp4"
+        subprocess.run(["ffmpeg","-v","error","-i",str(self.input),"-c","copy",
+                        "-movflags","+frag_keyframe+empty_moov",str(dest)],check=True)
+        with self.assertRaisesRegex(ValueError,"Unsupported MP4 box"):
+            m.patch(dest,self.base/"fragmented-output.mp4")
+
     def test_rejected_output_not_promoted(self):
         dest = self.base/'not-promoted.mp4'
         dest.write_bytes(b'existing output')
