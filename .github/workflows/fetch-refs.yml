@@ -12,19 +12,27 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
-      - name: Fetch public pages (read-only GET, no video data sent)
+      - name: Extract terms text from the public site bundle (read-only GETs)
         run: |
           mkdir -p /tmp/refs
-          for u in upload-method method-api method-api/obx.mjs method-api/client.mjs privacypolicy termofservice; do
-            f=$(echo "$u" | tr '/' '_')
-            code=$(curl -sL -m 30 -A "salt-relay-research" -o "/tmp/refs/$f" -w "%{http_code}" "https://compressbase.com/$u" || echo 000)
-            echo "$u -> $code ($(wc -c < /tmp/refs/$f 2>/dev/null) bytes)"
+          curl -sL -m 30 -A "salt-relay-research" https://compressbase.com/ -o /tmp/refs/shell.html
+          B=$(grep -o '/assets/[A-Za-z0-9._-]*\.js' /tmp/refs/shell.html | grep index | head -1)
+          echo "bundle: $B"
+          curl -sL -m 60 "https://compressbase.com$B" -o /tmp/refs/bundle.js
+          wc -c /tmp/refs/bundle.js
+          # chunks referenced by the bundle (lazy pages)
+          grep -o '[A-Za-z0-9._-]*\.js' /tmp/refs/bundle.js | sort -u | head -80 > /tmp/refs/chunks.txt
+          for c in $(grep -i -E 'term|privacy|legal|policy|method' /tmp/refs/chunks.txt); do
+            curl -sL -m 30 "https://compressbase.com/assets/$c" -o "/tmp/refs/chunk_$c" || true
           done
-      - name: Publish to scratch branch (temporary, deleted after reading)
+          cd /tmp/refs
+          { for f in bundle.js chunk_*; do [ -f "$f" ] && echo "=== $f" && grep -o -i -E '.{0,300}(licen[sc]e|reverse engineer|derivative|scrap|automated|circumvent|reproduce|copyright).{0,300}' "$f" | head -20; done; } > terms_excerpts.txt || true
+          wc -c terms_excerpts.txt; ls
+      - name: Publish excerpts to scratch branch (temporary)
         run: |
           git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
-          git checkout --orphan refs-scratch
+          git checkout --orphan refs-scratch2
           git rm -rf . -q || true
-          mkdir refs && cp /tmp/refs/* refs/
-          git add refs && git commit -q -m "scratch: fetched public references (temporary)"
-          git push -f origin refs-scratch
+          mkdir refs && cp /tmp/refs/terms_excerpts.txt /tmp/refs/chunks.txt refs/
+          git add refs && git commit -q -m "scratch: terms excerpts (temporary)"
+          git push -f origin refs-scratch2
