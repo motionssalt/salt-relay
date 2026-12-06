@@ -10,7 +10,7 @@ function encode(input, output, source = probe(input)) {
   if (!video) throw new Error('Final encode: no video stream');
   // Normalize display aspect ratio (including anamorphic input) to square pixels.
   const landscape = 'gte(iw*sar,ih)';
-  const vf = `scale=w='if(${landscape},round(360*iw*sar/ih)*2,720)':h='if(${landscape},720,round(360*ih/(iw*sar))*2)':flags=lanczos:out_color_matrix=bt709,setsar=1,fps=60`;
+  const vf = `scale=w='if(${landscape},round(360*iw*sar/ih)*2,720)':h='if(${landscape},720,round(360*ih/(iw*sar))*2)':flags=lanczos:out_color_matrix=bt709,setsar=1,fps=60,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709`;
   execFileSync('ffmpeg', ['-nostdin', '-y', '-hide_banner', '-loglevel', 'error', '-i', input,
     ...(audio ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']),
     '-map', `0:${video.index}`, '-map', audio ? `0:${audio.index}` : '1:a:0',

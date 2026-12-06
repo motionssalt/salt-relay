@@ -14,6 +14,8 @@ const https = require('https');
 const http = require('http');
 const { execSync } = require('child_process');
 const crypto = require('crypto');
+const { prepare } = require('../tools/tiktok_patch/run.cjs');
+const DRY_RUN = process.env.SALT_DRY_RUN === '1';
 
 // -----------------------------------------------------------------------------
 // ENVIRONMENT & FAIL-FAST STARTUP VALIDATION (F1 & F5)
@@ -36,6 +38,7 @@ console.log(`GitHub Token Configured: ${GITHUB_TOKEN ? 'YES' : 'NO'}`);
 
 // Signed callback helper declared early so startup validation can also notify Worker
 async function sendCallback(payload, maxAttempts = 5) {
+  if (DRY_RUN) throw new Error('Callbacks are prohibited in dry runs');
   if (!CALLBACK_URL || !CALLBACK_SECRET) {
     console.error('[Callback] Missing CALLBACK_URL or CALLBACK_SECRET, cannot send callback.');
     return { error: 'Missing CALLBACK_URL or CALLBACK_SECRET' };
@@ -97,15 +100,15 @@ async function sendCallback(payload, maxAttempts = 5) {
 
 const missingEnv = [];
 if (!JOB_ID) missingEnv.push('JOB_ID');
-if (!CALLBACK_URL) missingEnv.push('CALLBACK_URL');
-if (!CALLBACK_SECRET) missingEnv.push('CALLBACK_SECRET');
-if (!GITHUB_TOKEN) missingEnv.push('GITHUB_TOKEN');
+if (!DRY_RUN && !CALLBACK_URL) missingEnv.push('CALLBACK_URL');
+if (!DRY_RUN && !CALLBACK_SECRET) missingEnv.push('CALLBACK_SECRET');
+if (!DRY_RUN && !GITHUB_TOKEN) missingEnv.push('GITHUB_TOKEN');
 if (!MEDIA_JSON.trim()) missingEnv.push('MEDIA_JSON');
 
 if (missingEnv.length > 0) {
   const errMsg = `Startup validation failed. Missing required environment variables: ${missingEnv.join(', ')}`;
   console.error(`[FATAL STARTUP ERROR] ${errMsg}`);
-  if (JOB_ID && CALLBACK_URL && CALLBACK_SECRET) {
+  if (!DRY_RUN && JOB_ID && CALLBACK_URL && CALLBACK_SECRET) {
     sendCallback({
       job_id: JOB_ID,
       attempt: ATTEMPT_NUMBER,
@@ -548,7 +551,7 @@ async function main() {
     throw new Error(`Stage [source_expansion]: No downloadable media files found across ${parsedInitialSources.length} source link(s). ${expansionErrors.join(' | ')}`);
   }
 
-  const release = await getOrCreateRelease();
+  const release = DRY_RUN ? null : await getOrCreateRelease();
   const processedMedia = [];
 
   for (let i = 0; i < mediaSources.length; i++) {
@@ -571,9 +574,9 @@ async function main() {
 
       const isVideo = detectIsVideo(probe);
       const videoStream = (probe.streams || []).find(s => s.codec_type === 'video');
-      const width = videoStream ? videoStream.width : null;
-      const height = videoStream ? videoStream.height : null;
-      const duration = probe.format?.duration ? parseFloat(probe.format.duration) : null;
+      let width = videoStream ? videoStream.width : null;
+      let height = videoStream ? videoStream.height : null;
+      let duration = probe.format?.duration ? parseFloat(probe.format.duration) : null;
 
       let processedFile;
       let finalFileName;
@@ -586,12 +589,10 @@ async function main() {
         finalFileName = `${JOB_ID}_video_${i}.mp4`;
         processedFile = path.join(WORK_DIR, finalFileName);
 
-        console.log(`[Transcode] Transcoding video via FFmpeg to ${finalFileName}...`);
-        execSync(
-          `ffmpeg -y -i "${rawDest}" -c:v libx264 -preset fast -crf 22 -vf "scale='min(1080,iw)':-2" -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart "${processedFile}"`,
-          { stdio: 'inherit' }
-        );
-        console.log(`[Stage Success] Video transcoding completed for ${finalFileName}.`);
+        const { video } = prepare(rawDest, processedFile, probe, { keepClean: DRY_RUN });
+        width = video.width;
+        height = video.height;
+        duration = Number(video.duration);
       } else {
         fileType = 'image';
         mimeType = 'image/jpeg';
@@ -604,6 +605,12 @@ async function main() {
       }
 
       const stat = fs.statSync(processedFile);
+      if (DRY_RUN) {
+        const sha256 = crypto.createHash("sha256").update(fs.readFileSync(processedFile)).digest("hex");
+        processedMedia.push({ status: "processed", filename: finalFileName, sha256, file_size: stat.size });
+        console.log(`[Dry run] Would upload ${finalFileName}: SHA256=${sha256}`);
+        continue;
+      }
       const { asset, sha256 } = await uploadReleaseAsset(release.upload_url, processedFile, finalFileName, release.id);
       const downloadUrl = asset.browser_download_url || `https://github.com/${REPO}/releases/download/${release.tag_name}/${encodeURIComponent(finalFileName)}`;
 
@@ -641,6 +648,12 @@ async function main() {
   const failedItems = processedMedia.filter(m => m.status === 'failed');
   const failedCount = failedItems.length;
 
+  if (DRY_RUN) {
+    fs.writeFileSync(path.join(WORK_DIR, "handoff.json"), JSON.stringify(processedMedia, null, 2));
+    if (!processedCount || failedCount) throw new Error("Dry run did not verify every media item");
+    console.log("[Dry run] Stopped before release upload, callback, and publication.");
+    return;
+  }
   const resultPayload = {
     job_id: JOB_ID,
     attempt: ATTEMPT_NUMBER,
@@ -669,7 +682,7 @@ async function main() {
 // -----------------------------------------------------------------------------
 main().catch(async (err) => {
   console.error('[FATAL PIPELINE ERROR]', err.message || err);
-  if (JOB_ID && CALLBACK_URL && CALLBACK_SECRET) {
+  if (!DRY_RUN && JOB_ID && CALLBACK_URL && CALLBACK_SECRET) {
     console.log('[FATAL PIPELINE ERROR] Sending failure callback to Worker...');
     try {
       await sendCallback({

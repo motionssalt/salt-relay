@@ -38,3 +38,7 @@
 - Derived 48 kHz PCE: a09800400128006400000350000038 (AAC-LC, frequency index 3, tags 2 and 5, then END); original mdat bytes are copied, the last four sample entries redirect to a fresh mdat, and all track offsets are rebuilt as co64. Timing/sample-group indices are unchanged.
 - Fixed a one-bit PCE header alignment bug (initial decode_pce overread). Corrected file parses with FFprobe and MediaInfo and preserves video hash/timing; channelmap diagnostic decodes it. The required ordinary unfiltered FFmpeg decode rejects LFE+LFE2 on Ubuntu 6.1.1 and BtbN n8.1.4. Strict validation is not waived. Six local tests pass, including no candidate promotion on rejection.
 - Intent F3: wire fail-safe selection and run an isolated synthetic Actions dry run; no releases, callback, or posts in that mode. No promotion to main without a compatible patched result.
+
+## 2026-12-06T15:21:17Z F3 branch integration
+- Pinned FFmpeg 8.1.4 initially omitted transfer/primaries despite CLI output flags; explicit setparams fixed FFprobe reporting. Both synthetic fixture dry runs passed locally (on → clean fallback with warning; off → clean by choice). Verified selected SHA-256, duration within one video frame, and silent unfiltered decode for the clean outputs.
+- Intent: run the same matrix and unit tests on GitHub Actions. The feature-branch push event cannot run the live job; synthetic test sources are generated in Actions.
