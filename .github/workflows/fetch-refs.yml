@@ -1,0 +1,30 @@
+name: Fetch public method references (one-off research)
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/tiktok-patch]
+    paths: ['.github/workflows/fetch-refs.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch public pages (read-only GET, no video data sent)
+        run: |
+          mkdir -p /tmp/refs
+          for u in upload-method method-api method-api/obx.mjs method-api/client.mjs privacypolicy termofservice; do
+            f=$(echo "$u" | tr '/' '_')
+            code=$(curl -sL -m 30 -A "salt-relay-research" -o "/tmp/refs/$f" -w "%{http_code}" "https://compressbase.com/$u" || echo 000)
+            echo "$u -> $code ($(wc -c < /tmp/refs/$f 2>/dev/null) bytes)"
+          done
+      - name: Publish to scratch branch (temporary, deleted after reading)
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan refs-scratch
+          git rm -rf . -q || true
+          mkdir refs && cp /tmp/refs/* refs/
+          git add refs && git commit -q -m "scratch: fetched public references (temporary)"
+          git push -f origin refs-scratch
