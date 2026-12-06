@@ -11,3 +11,6 @@
 - Worker: salt-relay-api (wrangler.jsonc). Live: https://salt-relay-api.motionssalt.workers.dev ; Pages: https://salt-relay.pages.dev (from BUILD_STATE). Cloudflare is involved, so the two CF credentials are used.
 - Repo has no plaintext password in code (.env.example has placeholder only).
 - Intent: add workflow that sets Worker secrets via Cloudflare API (values from Actions secrets), then verify via curl.
+
+## 2026-12-06T12:50:01Z F1 intent
+- Added scripts/set-dashboard-password.cjs + .github/workflows/set-dashboard-password.yml (workflow_dispatch). Actions secrets set (names only): CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEW_DASHBOARD_PASSWORD. Plan: run in mode=hash (PBKDF2 100000 iter); if the live Worker errors (free-tier CPU limit) fall back to mode=plain (Worker secret, encrypted at rest, never in repo).
