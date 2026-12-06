@@ -21,3 +21,12 @@
 - Old password value unknown, so not tested directly; old hash/plaintext secrets were replaced/removed and SESSION_SECRET rotated.
 - Repo is public; no password or token committed. Actions secrets (names): CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEW_DASHBOARD_PASSWORD.
 - host-frontend/ not created: this host does not require a front-end.
+
+## 2026-12-06T15:31:01Z tiktok_patch F0 discovery
+- Access: GET /repos/motionssalt/salt-relay -> 200, PUBLIC, default branch main. Cloned over HTTPS with GIT_ASKPASS (token only in an env var, not in URL/config/files). Repo is public: never commit videos or secrets.
+- Pipeline: .github/workflows/process-media.yml (workflow_dispatch; inputs job_id, media_json, callback_url, callback_secret, attempt_number) -> installs pinned static ffmpeg n8.1 (cached /opt/ffmpeg) -> runs node scripts/process-media-runner.cjs.
+- Runner main(): expand sources (Drive/direct) -> download -> ffprobe -> for video ONE ffmpeg call (libx264 preset fast crf 22, scale min(1080,iw), yuv420p, aac 128k, faststart) -> upload to rotating GitHub release media-NNN (verified) -> signed HMAC callback to the Worker.
+- There is NO separate "enhancement" step in this repo; the single transcode is the only processing. The new F1 encode replaces it so there is still exactly one re-encode.
+- TikTok posting is NOT in the workflow. The Worker (worker/index.ts, server/zernio.ts) receives the callback and posts via the Zernio API using the release asset URL. So "patched file is what gets posted" == patched file is what gets uploaded to the release. Posting code and auth are left untouched.
+- Existing dry-run: jobs.dry_run=1 in the Worker skips the live Zernio publish (worker/index.ts ~line 1068). Workflow itself has none; I will add a workflow-level test path for CI.
+- host-frontend/ not created (host does not require it).

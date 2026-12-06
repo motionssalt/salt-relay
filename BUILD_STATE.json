@@ -125,5 +125,54 @@
     ],
     "last_updated": "2026-12-06T12:54:43.022507+00:00",
     "live_url": "https://salt-relay-api.motionssalt.workers.dev"
+  },
+  "tiktok_patch": {
+    "goal": "Final 720p60 encode + TikTok quality patch as the last step before auto-posting",
+    "status": "in_progress",
+    "current_phase": "F0",
+    "branch": "feature/tiktok-patch",
+    "queue": [
+      {
+        "id": "F0",
+        "title": "Setup, access check, map pipeline",
+        "status": "in_progress",
+        "notes": "GitHub access OK (GET repo 200, public, default branch main)."
+      },
+      {
+        "id": "F1",
+        "title": "Final encode 720p constant 60fps",
+        "status": "pending",
+        "notes": ""
+      },
+      {
+        "id": "F2",
+        "title": "Local TikTok quality patch tool",
+        "status": "pending",
+        "notes": ""
+      },
+      {
+        "id": "F3",
+        "title": "Integrate, switch, fallback, dry run",
+        "status": "pending",
+        "notes": ""
+      },
+      {
+        "id": "F4",
+        "title": "Merge, document, report",
+        "status": "pending",
+        "notes": ""
+      }
+    ],
+    "decisions": [
+      "Repo motionssalt/salt-relay is the right repo: scripts/process-media-runner.cjs transcodes, uploads to release, signed callback; Worker (worker/index.ts + server/zernio.ts) posts via Zernio. Insertion point is the runner, between transcode and release upload.",
+      "No host-frontend/ created: this host does not require a front-end."
+    ],
+    "known_issues": [],
+    "secrets_expected": [
+      "GITHUB_TOKEN (Actions built-in)",
+      "CALLBACK_SECRET"
+    ],
+    "last_updated": "2026-12-06T15:31:01Z",
+    "last_session_note": "F0 in progress: pipeline mapped, first commit being pushed."
   }
 }
