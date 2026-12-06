@@ -24,3 +24,8 @@
 
 ## 2026-12-06T15:17:03Z TikTok patch F0 access
 - Authenticated GitHub REST GET returned HTTP 200: public repo, default branch main. Public HTTPS clone succeeded. Develop on a feature branch; no frontend required. Findings append-only.
+
+## 2026-12-06T15:17:23Z TikTok patch F0 pipeline map
+- Confirmed the runner encodes and uploads to a release, then sends a signed callback. The Worker, not GitHub Actions, publishes via Zernio. No separate enhancement currently exists. See [ARCHITECTURE.md](ARCHITECTURE.md).
+- Git push with in-memory HTTPS auth worked. Existing Worker dry-run is downstream of a public release. Use a synthetic Actions dry-run with no release, callback or publication to avoid publishing test data.
+- Intent F1: replace the single FFmpeg video encode, preserving the image and release/callback paths.

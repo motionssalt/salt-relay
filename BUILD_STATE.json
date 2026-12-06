@@ -132,11 +132,12 @@
     "queue": [
       {
         "id": "F0",
-        "status": "in_progress"
+        "status": "done",
+        "notes": "Public main, authenticated REST 200; source-to-Zernio map in docs/ARCHITECTURE.md."
       },
       {
         "id": "F1",
-        "status": "pending"
+        "status": "in_progress"
       },
       {
         "id": "F2",
