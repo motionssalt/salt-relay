@@ -168,6 +168,27 @@ jobs:
           fi
           node scripts/process-media-runner.cjs
 
+      - name: Verify dry-run artifacts independently (F2 checks)
+        if: ${{ github.event.inputs.dry_run == 'true' }}
+        env:
+          EXPECT_PATCHED: ${{ (github.event.inputs.tiktok_patch || vars.TIKTOK_PATCH || 'on') == 'off' && '0' || '1' }}
+          REQUIRE_SECOND_PARSER: '1'
+        run: |
+          pip install --quiet mutagen==1.47.0
+          mkdir -p reports
+          python3 tools/tiktok_patch/verify_dryrun.py dryrun-out "reports/dryrun-${GITHUB_RUN_ID}.md"
+
+      - name: Commit dry-run report (feature branches only)
+        if: ${{ always() && github.event.inputs.dry_run == 'true' && github.ref != 'refs/heads/main' }}
+        run: |
+          if [ -f "reports/dryrun-${GITHUB_RUN_ID}.md" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "reports/dryrun-${GITHUB_RUN_ID}.md"
+            git commit -m "ci: dry-run verification report ${GITHUB_RUN_ID}"
+            git push origin "HEAD:${GITHUB_REF_NAME}" || echo "report push failed (non-fatal)"
+          fi
+
       - name: Upload dry-run artifacts (synthetic fixtures only)
         if: ${{ always() && github.event.inputs.dry_run == 'true' }}
         uses: actions/upload-artifact@v5
