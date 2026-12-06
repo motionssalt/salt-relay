@@ -24,6 +24,21 @@ on:
         required: false
         default: '1'
         type: string
+      dry_run:
+        description: 'Dry run: synthetic fixtures only, no release upload, no callback, no posting (default false = real run)'
+        required: false
+        default: 'false'
+        type: string
+      tiktok_patch:
+        description: 'TikTok quality patch: on | off (empty = repo variable TIKTOK_PATCH, else on)'
+        required: false
+        default: ''
+        type: string
+      tiktok_patch_method:
+        description: 'Patch method id (empty = repo variable TIKTOK_PATCH_METHOD, else obx-v1)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -144,8 +159,20 @@ jobs:
           CALLBACK_SECRET: ${{ secrets.CALLBACK_SECRET || github.event.inputs.callback_secret }}
           ATTEMPT_NUMBER: ${{ github.event.inputs.attempt_number || '1' }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          TIKTOK_PATCH: ${{ github.event.inputs.tiktok_patch || vars.TIKTOK_PATCH || 'on' }}
+          TIKTOK_PATCH_METHOD: ${{ github.event.inputs.tiktok_patch_method || vars.TIKTOK_PATCH_METHOD || 'obx-v1' }}
         run: |
           if [ -n "$CALLBACK_SECRET" ]; then
             echo "::add-mask::$CALLBACK_SECRET"
           fi
           node scripts/process-media-runner.cjs
+
+      - name: Upload dry-run artifacts (synthetic fixtures only)
+        if: ${{ always() && github.event.inputs.dry_run == 'true' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: dryrun-out
+          path: dryrun-out/
+          retention-days: 2
+          if-no-files-found: ignore

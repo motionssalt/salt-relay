@@ -14,6 +14,8 @@ const https = require('https');
 const http = require('http');
 const { execSync } = require('child_process');
 const crypto = require('crypto');
+const { finalEncode, probeFile: finalProbe } = require('./final-encode.cjs');
+const { applyPatch, normaliseMode, DEFAULT_METHOD } = require('../tools/tiktok_patch/run.cjs');
 
 // -----------------------------------------------------------------------------
 // ENVIRONMENT & FAIL-FAST STARTUP VALIDATION (F1 & F5)
@@ -24,6 +26,11 @@ const JOB_ID = (process.env.JOB_ID || '').trim();
 const MEDIA_JSON = process.env.MEDIA_JSON || '';
 const CALLBACK_URL = (process.env.CALLBACK_URL || '').trim();
 const CALLBACK_SECRET = (process.env.CALLBACK_SECRET || '').trim();
+const DRY_RUN = String(process.env.DRY_RUN || '').trim().toLowerCase() === 'true';
+const TIKTOK_PATCH_MODE = normaliseMode(process.env.TIKTOK_PATCH);
+const TIKTOK_PATCH_METHOD = (process.env.TIKTOK_PATCH_METHOD || '').trim() || DEFAULT_METHOD;
+const SUMMARY_ROWS = [];
+const DRY_OUT_DIR = path.join(process.cwd(), 'dryrun-out');
 const ATTEMPT_NUMBER = parseInt(process.env.ATTEMPT_NUMBER || '1', 10) || 1;
 
 console.log('=== Salt Relay Media Processing Pipeline ===');
@@ -97,10 +104,12 @@ async function sendCallback(payload, maxAttempts = 5) {
 
 const missingEnv = [];
 if (!JOB_ID) missingEnv.push('JOB_ID');
-if (!CALLBACK_URL) missingEnv.push('CALLBACK_URL');
-if (!CALLBACK_SECRET) missingEnv.push('CALLBACK_SECRET');
-if (!GITHUB_TOKEN) missingEnv.push('GITHUB_TOKEN');
-if (!MEDIA_JSON.trim()) missingEnv.push('MEDIA_JSON');
+if (!DRY_RUN) {
+  if (!CALLBACK_URL) missingEnv.push('CALLBACK_URL');
+  if (!CALLBACK_SECRET) missingEnv.push('CALLBACK_SECRET');
+  if (!GITHUB_TOKEN) missingEnv.push('GITHUB_TOKEN');
+  if (!MEDIA_JSON.trim()) missingEnv.push('MEDIA_JSON');
+}
 
 if (missingEnv.length > 0) {
   const errMsg = `Startup validation failed. Missing required environment variables: ${missingEnv.join(', ')}`;
@@ -128,6 +137,7 @@ try {
       .filter(Boolean);
   }
 } catch (parseErr) {
+  if (DRY_RUN) { /* dry run ignores MEDIA_JSON */ } else {
   const errMsg = `Startup validation failed [stage: startup_validation, field: MEDIA_JSON]: Invalid JSON (${parseErr.message})`;
   console.error(`[FATAL STARTUP ERROR] ${errMsg}`);
   sendCallback({
@@ -137,9 +147,10 @@ try {
     stage: 'startup_validation',
     error: errMsg
   }).catch(() => {}).finally(() => process.exit(1));
+  }
 }
 
-if (parsedInitialSources.length === 0) {
+if (parsedInitialSources.length === 0 && !DRY_RUN) {
   const errMsg = 'Startup validation failed [stage: startup_validation, field: MEDIA_JSON]: No media source URLs were provided to the workflow.';
   console.error(`[FATAL STARTUP ERROR] ${errMsg}`);
   sendCallback({
@@ -500,13 +511,58 @@ function detectIsVideo(probe) {
 // -----------------------------------------------------------------------------
 // MAIN EXECUTION PIPELINE
 // -----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// DRY RUN SUPPORT (no release upload, no callback, no posting; synthetic fixtures only)
+// -----------------------------------------------------------------------------
+function makeDryRunFixtures() {
+  const defs = [
+    { name: 'dry_1080p', size: '1080x1920', rate: 24 },
+    { name: 'dry_720p', size: '720x1280', rate: 30 },
+  ];
+  return defs.map((d, idx) => {
+    const file = path.join(WORK_DIR, `fixture_${d.name}.mp4`);
+    execSync(
+      `ffmpeg -nostdin -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=${d.size}:rate=${d.rate}:duration=3" ` +
+      `-f lavfi -i "sine=frequency=${440 + idx * 110}:sample_rate=44100:duration=3" -c:v libx264 -preset veryfast -pix_fmt yuv420p ` +
+      `-c:a aac -b:a 128k -shortest "${file}"`, { stdio: 'inherit' });
+    return { url: `fixture://${d.name}`, local_file: file, original_source_url: `fixture://${d.name}`, source_type: 'fixture', name: d.name };
+  });
+}
+
+function writeJobSummary() {
+  if (SUMMARY_ROWS.length === 0) return;
+  const lines = [
+    `### Media processing summary${DRY_RUN ? ' (DRY RUN, nothing uploaded or posted)' : ''}`,
+    '',
+    `TIKTOK_PATCH=${TIKTOK_PATCH_MODE}, method=${TIKTOK_PATCH_METHOD}`,
+    '',
+    '| File | Input | Output | Patch | Validation | Final bytes |',
+    '|---|---|---|---|---|---:|',
+    ...SUMMARY_ROWS.map(r => `| ${r.file} | ${r.input} | ${r.output} | ${r.patch === 'fallback' ? '**fallback (patch skipped)**' : r.patch} | ${String(r.validation).replace(/\|/g, '/').slice(0, 160)} | ${r.bytes} |`),
+  ];
+  const text = lines.join('\n') + '\n';
+  console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text); } catch (e) { console.warn(`[Summary] could not write job summary: ${e.message}`); }
+  }
+  if (DRY_RUN) {
+    fs.mkdirSync(DRY_OUT_DIR, { recursive: true });
+    fs.writeFileSync(path.join(DRY_OUT_DIR, 'summary.json'), JSON.stringify(SUMMARY_ROWS, null, 2));
+  }
+}
+
 async function main() {
   console.log(`[Pipeline] Starting media processing for Job: ${JOB_ID} (Attempt #${ATTEMPT_NUMBER}) with ${parsedInitialSources.length} submitted source link(s).`);
 
   const mediaSources = [];
   const expansionErrors = [];
 
-  for (const url of parsedInitialSources) {
+  if (DRY_RUN) {
+    // Synthetic fixtures only: no real video is downloaded, uploaded or posted in a dry run.
+    mediaSources.push(...makeDryRunFixtures());
+  }
+
+  for (const url of (DRY_RUN ? [] : parsedInitialSources)) {
     try {
       if (url.includes('drive.google.com/drive/folders/')) {
         console.log(`[Source] Expanding Google Drive public folder: ${url}`);
@@ -548,7 +604,7 @@ async function main() {
     throw new Error(`Stage [source_expansion]: No downloadable media files found across ${parsedInitialSources.length} source link(s). ${expansionErrors.join(' | ')}`);
   }
 
-  const release = await getOrCreateRelease();
+  const release = DRY_RUN ? null : await getOrCreateRelease();
   const processedMedia = [];
 
   for (let i = 0; i < mediaSources.length; i++) {
@@ -557,7 +613,7 @@ async function main() {
     const rawDest = path.join(WORK_DIR, `raw_${i}_${safeName}`);
     try {
       console.log(`[Download] Downloading asset ${i + 1}/${mediaSources.length}: ${src.url}`);
-      await downloadFile(src.url, rawDest);
+      if (src.local_file) fs.copyFileSync(src.local_file, rawDest); else await downloadFile(src.url, rawDest);
       const rawStat = fs.statSync(rawDest);
       console.log(`[Stage Success] Download completed for asset ${i + 1} (${rawStat.size} bytes).`);
 
@@ -586,12 +642,31 @@ async function main() {
         finalFileName = `${JOB_ID}_video_${i}.mp4`;
         processedFile = path.join(WORK_DIR, finalFileName);
 
-        console.log(`[Transcode] Transcoding video via FFmpeg to ${finalFileName}...`);
-        execSync(
-          `ffmpeg -y -i "${rawDest}" -c:v libx264 -preset fast -crf 22 -vf "scale='min(1080,iw)':-2" -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart "${processedFile}"`,
-          { stdio: 'inherit' }
-        );
-        console.log(`[Stage Success] Video transcoding completed for ${finalFileName}.`);
+        // Final encode: the ONLY re-encode in the pipeline (constant 720p60 H.264 / AAC-LC stereo).
+        console.log(`[Transcode] Final encode (720p, constant 60 fps) to ${finalFileName}...`);
+        const enc = finalEncode(rawDest, processedFile);
+        console.log(`[Stage Success] Video final encode completed for ${finalFileName}.`);
+
+        // TikTok quality patch: last step before the file is handed on. Never re-encodes, never throws.
+        const cleanFile = processedFile;
+        const candidate = path.join(WORK_DIR, `${JOB_ID}_video_${i}.patched.mp4`);
+        const pr = applyPatch(cleanFile, candidate, { mode: TIKTOK_PATCH_MODE, method: TIKTOK_PATCH_METHOD });
+        processedFile = pr.file;
+        console.log(`[Patch] state=${pr.state} method=${pr.method}${pr.reason ? ` reason=${pr.reason}` : ''}`);
+        if (pr.state === 'fallback') {
+          console.log(`::warning title=TikTok patch skipped::${String(pr.reason).replace(/[\r\n]+/g, ' ').slice(0, 300)} (clean 720p60 file is used)`);
+        }
+        const val = pr.report && pr.report.validation;
+        SUMMARY_ROWS.push({
+          file: finalFileName,
+          input: `${enc.input.width}x${enc.input.height} @ ${enc.input.fps.toFixed(3)} fps`,
+          output: `${enc.output.width}x${enc.output.height} @ ${enc.output.avg_frame_rate}`,
+          patch: pr.state,
+          method: pr.method,
+          validation: pr.state === 'on' ? (val && val.ok ? 'passed' : 'n/a') : pr.state === 'off' ? 'not run (patch off)' : `rejected: ${pr.reason}`,
+          bytes: fs.statSync(processedFile).size,
+          cleanBytes: fs.statSync(cleanFile).size,
+        });
       } else {
         fileType = 'image';
         mimeType = 'image/jpeg';
@@ -604,6 +679,15 @@ async function main() {
       }
 
       const stat = fs.statSync(processedFile);
+      if (DRY_RUN) {
+        fs.mkdirSync(DRY_OUT_DIR, { recursive: true });
+        const base = finalFileName.replace(/\.mp4$/, '');
+        fs.copyFileSync(processedFile, path.join(DRY_OUT_DIR, `${base}.selected.mp4`));
+        if (isVideo) fs.copyFileSync(path.join(WORK_DIR, finalFileName), path.join(DRY_OUT_DIR, `${base}.clean.mp4`));
+        console.log(`[DryRun] ${finalFileName}: selected + clean files copied to ${DRY_OUT_DIR}; release upload and callback skipped.`);
+        processedMedia.push({ filename: finalFileName, status: 'processed', file_size: stat.size });
+        continue;
+      }
       const { asset, sha256 } = await uploadReleaseAsset(release.upload_url, processedFile, finalFileName, release.id);
       const downloadUrl = asset.browser_download_url || `https://github.com/${REPO}/releases/download/${release.tag_name}/${encodeURIComponent(finalFileName)}`;
 
@@ -635,6 +719,14 @@ async function main() {
         error: `Stage [media_processing] source '${src.original_source_url || src.url}': ${err.message}`
       });
     }
+  }
+
+  writeJobSummary();
+  if (DRY_RUN) {
+    const bad = processedMedia.filter(m => m.status === 'failed');
+    if (bad.length) throw new Error(`Dry run failed: ${bad.map(b => b.error).join(' | ')}`);
+    console.log('[DryRun] Finished: no release upload, no callback, no posting.');
+    return;
   }
 
   const processedCount = processedMedia.filter(m => m.status === 'processed').length;
@@ -669,7 +761,7 @@ async function main() {
 // -----------------------------------------------------------------------------
 main().catch(async (err) => {
   console.error('[FATAL PIPELINE ERROR]', err.message || err);
-  if (JOB_ID && CALLBACK_URL && CALLBACK_SECRET) {
+  if (!DRY_RUN && JOB_ID && CALLBACK_URL && CALLBACK_SECRET) {
     console.log('[FATAL PIPELINE ERROR] Sending failure callback to Worker...');
     try {
       await sendCallback({
