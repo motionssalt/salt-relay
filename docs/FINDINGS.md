@@ -29,3 +29,7 @@
 - Confirmed the runner encodes and uploads to a release, then sends a signed callback. The Worker, not GitHub Actions, publishes via Zernio. No separate enhancement currently exists. See [ARCHITECTURE.md](ARCHITECTURE.md).
 - Git push with in-memory HTTPS auth worked. Existing Worker dry-run is downstream of a public release. Use a synthetic Actions dry-run with no release, callback or publication to avoid publishing test data.
 - Intent F1: replace the single FFmpeg video encode, preserving the image and release/callback paths.
+
+## 2026-12-06T15:17:46Z TikTok patch F1 local verification
+- FFprobe (FFmpeg 6.1.1): 1080×1920 24 fps → 720×1280 60/1 CFR; 1280×720 75 fps → same dimensions 60/1 CFR. Both video durations 1.000s, AAC-LC stereo 48 kHz audio 1.002s (2 ms difference); both H.264 High yuv420p BT.709. Frame duplication/drop only. Mono is upmixed; sources without audio are supplied bounded stereo silence.
+- Intent F2: implement an independent local sample-table rewrite. CompressBase Method API documents the four-sample edit; the module exposes the data format but no license notice. Terms reviewed; no code imported or copied, and no runtime access.

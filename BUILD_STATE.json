@@ -137,11 +137,12 @@
       },
       {
         "id": "F1",
-        "status": "in_progress"
+        "status": "done",
+        "notes": "Standalone encode verified locally on 1080p24 portrait and 720p75 landscape; workflow integration tracked in F3."
       },
       {
         "id": "F2",
-        "status": "pending"
+        "status": "in_progress"
       },
       {
         "id": "F3",
