@@ -129,20 +129,20 @@
   "tiktok_patch": {
     "goal": "Final 720p60 encode + TikTok quality patch as the last step before auto-posting",
     "status": "in_progress",
-    "current_phase": "F0",
+    "current_phase": "F1",
     "branch": "feature/tiktok-patch",
     "queue": [
       {
         "id": "F0",
         "title": "Setup, access check, map pipeline",
-        "status": "in_progress",
-        "notes": "GitHub access OK (GET repo 200, public, default branch main)."
+        "status": "done",
+        "notes": "GitHub access OK (200, public, main). Pipeline mapped in FINDINGS + docs/ARCHITECTURE.md. Insertion point: runner, between the ffmpeg transcode and the release upload (posting happens in the Worker via Zernio and is untouched)."
       },
       {
         "id": "F1",
         "title": "Final encode 720p constant 60fps",
-        "status": "pending",
-        "notes": ""
+        "status": "in_progress",
+        "notes": "scripts/final-encode.cjs + tests/final-encode.test.cjs written; 10/10 pass in sandbox; CI confirmation pending."
       },
       {
         "id": "F2",
@@ -165,7 +165,11 @@
     ],
     "decisions": [
       "Repo motionssalt/salt-relay is the right repo: scripts/process-media-runner.cjs transcodes, uploads to release, signed callback; Worker (worker/index.ts + server/zernio.ts) posts via Zernio. Insertion point is the runner, between transcode and release upload.",
-      "No host-frontend/ created: this host does not require a front-end."
+      "No host-frontend/ created: this host does not require a front-end.",
+      "CompressBase terms were unreadable (client-rendered site). No code/API/server of theirs is used or copied; independent implementation from the AAC spec + observed behaviour. Reason: the task allows re-implementation and forbids verbatim copying.",
+      "Sources with no audio get a silent stereo AAC track so the patch has an AAC track to work on. Reason: patch input requires AAC-LC audio.",
+      "Sources shorter than 720 on the short edge are upscaled (lanczos) because the task says every video must end at 720 short edge.",
+      "Duration tolerance 'within one frame' = one input frame + one AAC frame (21.3 ms) of codec padding."
     ],
     "known_issues": [],
     "secrets_expected": [

@@ -1,0 +1,20 @@
+name: TikTok patch CI
+on:
+  push:
+    branches: [feature/tiktok-patch, main]
+    paths: ['scripts/final-encode.cjs', 'tests/final-encode.test.cjs', 'tools/tiktok_patch/**', 'tests/tiktok_patch/**', '.github/workflows/tiktok-patch-ci.yml', '.github/actions/setup-ffmpeg/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  final-encode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+      - uses: ./.github/actions/setup-ffmpeg
+      - name: Node tests (F1 final encode)
+        run: node --test tests/final-encode.test.cjs

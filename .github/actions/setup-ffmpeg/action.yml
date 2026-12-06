@@ -1,0 +1,23 @@
+name: Setup pinned static FFmpeg
+description: Installs the same pinned BtbN static FFmpeg n8.1 build the media workflow uses (cached), for CI jobs.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v5
+      with:
+        path: /opt/ffmpeg
+        key: ffmpeg-static-linux64-n8.1-v1
+    - shell: bash
+      run: |
+        set -e
+        sudo mkdir -p /opt/ffmpeg && sudo chown -R "$USER:$USER" /opt/ffmpeg
+        if ! { [ -x /opt/ffmpeg/ffmpeg ] && /opt/ffmpeg/ffmpeg -version >/dev/null 2>&1; }; then
+          curl -fSL --retry 3 --connect-timeout 15 --max-time 180 \
+            "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz" -o /tmp/ffmpeg.tar.xz
+          tar -xf /tmp/ffmpeg.tar.xz -C /tmp
+          cp "$(find /tmp -type f -name ffmpeg -perm -u+x | head -n1)" /opt/ffmpeg/ffmpeg
+          cp "$(find /tmp -type f -name ffprobe -perm -u+x | head -n1)" /opt/ffmpeg/ffprobe
+          rm -rf /tmp/ffmpeg*
+        fi
+        echo "/opt/ffmpeg" >> "$GITHUB_PATH"
+        /opt/ffmpeg/ffmpeg -version | head -n1
