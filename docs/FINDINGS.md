@@ -33,3 +33,8 @@
 ## 2026-12-06T15:17:46Z TikTok patch F1 local verification
 - FFprobe (FFmpeg 6.1.1): 1080×1920 24 fps → 720×1280 60/1 CFR; 1280×720 75 fps → same dimensions 60/1 CFR. Both video durations 1.000s, AAC-LC stereo 48 kHz audio 1.002s (2 ms difference); both H.264 High yuv420p BT.709. Frame duplication/drop only. Mono is upmixed; sources without audio are supplied bounded stereo silence.
 - Intent F2: implement an independent local sample-table rewrite. CompressBase Method API documents the four-sample edit; the module exposes the data format but no license notice. Terms reviewed; no code imported or copied, and no runtime access.
+
+## 2026-12-06T15:19:53Z TikTok patch F2 compatibility blocker
+- Derived 48 kHz PCE: a09800400128006400000350000038 (AAC-LC, frequency index 3, tags 2 and 5, then END); original mdat bytes are copied, the last four sample entries redirect to a fresh mdat, and all track offsets are rebuilt as co64. Timing/sample-group indices are unchanged.
+- Fixed a one-bit PCE header alignment bug (initial decode_pce overread). Corrected file parses with FFprobe and MediaInfo and preserves video hash/timing; channelmap diagnostic decodes it. The required ordinary unfiltered FFmpeg decode rejects LFE+LFE2 on Ubuntu 6.1.1 and BtbN n8.1.4. Strict validation is not waived. Six local tests pass, including no candidate promotion on rejection.
+- Intent F3: wire fail-safe selection and run an isolated synthetic Actions dry run; no releases, callback, or posts in that mode. No promotion to main without a compatible patched result.

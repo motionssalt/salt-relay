@@ -142,11 +142,12 @@
       },
       {
         "id": "F2",
-        "status": "in_progress"
+        "status": "blocked",
+        "notes": "Strict FFmpeg decode rejects two-LFE layout (6.1.1 and 8.1.4); rewrite, independent parsing, SHA/timing and fail-closed behavior verified locally."
       },
       {
         "id": "F3",
-        "status": "pending"
+        "status": "in_progress"
       },
       {
         "id": "F4",
@@ -156,6 +157,8 @@
     "decisions": [
       "Feature branch; no host frontend or deployment credentials needed."
     ],
-    "known_issues": []
+    "known_issues": [
+      "Exact two-LFE PCE fails ordinary FFmpeg decode with LFE+LFE2 unsupported."
+    ]
   }
 }
