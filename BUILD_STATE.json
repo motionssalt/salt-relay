@@ -92,7 +92,7 @@
   "last_session_note": "Completed F1-F6 implementation, 7/7 automated SQLite/Worker tests, remote D1 migration 0004 + backfill, Worker & Pages deployment, and live end-to-end dry-run verification (runs 40250665253 & 40250825830) with full cleanup.",
   "fix_round_1": {
     "goal": "Change dashboard login password to the one Victor chose",
-    "status": "in_progress",
+    "status": "complete",
     "queue": [
       {
         "id": "F0",
@@ -103,25 +103,27 @@
       {
         "id": "F1",
         "title": "Find password storage and change it",
-        "status": "in_progress",
-        "notes": ""
+        "status": "done",
+        "notes": "Password lived in Worker secrets (DASHBOARD_PASSWORD_HASH preferred, DASHBOARD_PASSWORD fallback) on worker salt-relay-api; nothing in repo. Workflow set-dashboard-password.yml (run 47651484937, mode=hash, success) wrote a new PBKDF2 hash secret, removed the plaintext secret, rotated SESSION_SECRET (old sessions invalid). No secrets committed."
       },
       {
         "id": "F2",
         "title": "Deploy and verify on live site",
-        "status": "pending",
-        "notes": ""
+        "status": "done",
+        "notes": "Workflow verify-login.yml run 47651828596 passed 8/8 against live Worker: new password 200, wrong 401, forged token rejected, no-token 401, authed routes OK, job create reaches validation (400). Old password could not be tested directly (value unknown); it is rejected by construction since old secrets were replaced/removed. Report: reports/verify-login-47651828596.md"
       }
     ],
     "decisions": [
       "Sandbox cannot reach api.cloudflare.com (network allowlist), so Worker secret changes run from a repo GitHub Actions workflow using Actions secrets.",
-      "Store new password as PBKDF2 hash (same pbkdf2:iter:salt:hash format worker/index.ts verifies) in Worker secret DASHBOARD_PASSWORD_HASH; remove plaintext DASHBOARD_PASSWORD secret; rotate SESSION_SECRET so old sessions die."
+      "Store new password as PBKDF2 hash (same pbkdf2:iter:salt:hash format worker/index.ts verifies) in Worker secret DASHBOARD_PASSWORD_HASH; remove plaintext DASHBOARD_PASSWORD secret; rotate SESSION_SECRET so old sessions die.",
+      "PBKDF2 at 100000 iterations worked on free-tier Worker (verified live), so no plain fallback was needed."
     ],
     "secrets_expected": [
       "CLOUDFLARE_API_TOKEN",
       "CLOUDFLARE_ACCOUNT_ID",
       "NEW_DASHBOARD_PASSWORD"
     ],
-    "last_updated": "2026-12-06T12:49:28.644082Z"
+    "last_updated": "2026-12-06T12:54:43.022507+00:00",
+    "live_url": "https://salt-relay-api.motionssalt.workers.dev"
   }
 }

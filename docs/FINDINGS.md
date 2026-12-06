@@ -14,3 +14,10 @@
 
 ## 2026-12-06T12:50:01Z F1 intent
 - Added scripts/set-dashboard-password.cjs + .github/workflows/set-dashboard-password.yml (workflow_dispatch). Actions secrets set (names only): CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEW_DASHBOARD_PASSWORD. Plan: run in mode=hash (PBKDF2 100000 iter); if the live Worker errors (free-tier CPU limit) fall back to mode=plain (Worker secret, encrypted at rest, never in repo).
+
+## 2026-12-06T12:54:43Z F1/F2 result
+- set-dashboard-password run 47651484937: success (mode=hash). Job logs not downloadable from sandbox (redirect host blocked), so verification ran in Actions and committed a report.
+- verify-login run 47651828596: 8/8 PASS on live Worker (see reports/verify-login-47651828596.md). PBKDF2 100000 iterations fine on free tier.
+- Old password value unknown, so not tested directly; old hash/plaintext secrets were replaced/removed and SESSION_SECRET rotated.
+- Repo is public; no password or token committed. Actions secrets (names): CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEW_DASHBOARD_PASSWORD.
+- host-frontend/ not created: this host does not require a front-end.
