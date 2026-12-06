@@ -128,7 +128,7 @@
   },
   "tiktok_patch": {
     "goal": "720p60 and local audio-tail patch",
-    "status": "in_progress",
+    "status": "blocked",
     "queue": [
       {
         "id": "F0",
@@ -143,22 +143,43 @@
       {
         "id": "F2",
         "status": "blocked",
-        "notes": "Strict FFmpeg decode rejects two-LFE layout (6.1.1 and 8.1.4); rewrite, independent parsing, SHA/timing and fail-closed behavior verified locally."
+        "notes": "Strict FFmpeg decode rejects two-LFE layout (6.1.1 and 8.1.4); rewrite, independent parsing, SHA/timing and fail-closed behavior verified locally. Independent recheck on both downloaded CI pre-patch fixtures confirms the elementary-stream hashes and packet timings match, but both candidates fail strict unfiltered decode."
       },
       {
         "id": "F3",
-        "status": "in_progress"
+        "status": "blocked",
+        "notes": "Implementation verified through exact release-upload boundary in Actions run 47666475267, including seven unit tests, both modes, and independent artifact review. On selects clean fallback instead of a patched file; acceptance not met."
       },
       {
         "id": "F4",
-        "status": "pending"
+        "status": "blocked",
+        "notes": "Architecture and operational docs committed; merge withheld because no candidate passes F2/F3 and no live post was triggered."
       }
     ],
     "decisions": [
-      "Feature branch; no host frontend or deployment credentials needed."
+      "Feature branch; no host frontend or deployment credentials needed.",
+      "Upgrade only after an actually patched artifact passes unfiltered decode; do not mask LFE layout changes or promote a clean fallback as a patch.",
+      "Replace existing video encode rather than double re-encode; no separate enhancement exists.",
+      "Synthetic test artifacts only in public repo. No release, callback, deployment, or Zernio request in dry run.",
+      "CI success is a regression check on rejection and fallback, not proof of patch compatibility."
     ],
     "known_issues": [
       "Exact two-LFE PCE fails ordinary FFmpeg decode with LFE+LFE2 unsupported."
+    ],
+    "current_phase": "F2/F3 compatibility gate",
+    "last_updated": "2026-12-06T15:23:23Z",
+    "last_session_note": "Feature branch pushed, latest code CI green for clean/off and fail-closed fallback; no verified patched payload for release; main untouched.",
+    "completed": [
+      "Verified repository and documented pipeline",
+      "Implemented and verified BT.709 H.264/AAC-LC CFR normalization",
+      "Implemented local box rewrite, strict validation, fail-closed fallback, and configuration switches",
+      "Verified artifacts in Actions and revalidated them independently",
+      "Documented method and unblock criteria"
+    ],
+    "next_steps": [
+      "Replace obx-v1 with a method that preserves playback and passes ordinary unfiltered decode, or revise the requested method/acceptance criteria explicitly.",
+      "Run the feature branch tests expecting a genuinely patched result; verify candidate and compare to clean output.",
+      "Merge only after an actually patched output passes. Confirm only safe, no-post startup on main."
     ]
   }
 }

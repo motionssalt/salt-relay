@@ -42,3 +42,7 @@
 ## 2026-12-06T15:21:17Z F3 branch integration
 - Pinned FFmpeg 8.1.4 initially omitted transfer/primaries despite CLI output flags; explicit setparams fixed FFprobe reporting. Both synthetic fixture dry runs passed locally (on → clean fallback with warning; off → clean by choice). Verified selected SHA-256, duration within one video frame, and silent unfiltered decode for the clean outputs.
 - Intent: run the same matrix and unit tests on GitHub Actions. The feature-branch push event cannot run the live job; synthetic test sources are generated in Actions.
+
+## 2026-12-06T15:23:23Z F3/F4 verification and stop condition
+- Actions run [47666475267](https://github.com/motionssalt/salt-relay/actions/runs/47666475267) succeeded: seven tests, on/fallback and off dry-run jobs, real release/callback/post job skipped. Both artifacts were retrieved and independently rechecked. See [report](../reports/tiktok-patch-47666475267.md) for hashes, formats, and exact output states.
+- On and off selected full files were byte-identical. Both actual rewrite candidates preserved AVC and packet timing, but failed the required ordinary decode with LFE+LFE2. Known blocker is not waived; branch retained, main unchanged, no scheduling/credentials/config/deploy changes.
