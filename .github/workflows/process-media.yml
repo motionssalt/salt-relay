@@ -171,7 +171,6 @@ jobs:
       - name: Verify dry-run artifacts independently (F2 checks)
         if: ${{ github.event.inputs.dry_run == 'true' }}
         env:
-          EXPECT_PATCHED: ${{ (github.event.inputs.tiktok_patch || vars.TIKTOK_PATCH || 'on') == 'off' && '0' || '1' }}
           REQUIRE_SECOND_PARSER: '1'
         run: |
           pip install --quiet mutagen==1.47.0

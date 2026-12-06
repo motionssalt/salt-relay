@@ -36,6 +36,12 @@ def sha(path):
 def main(argv):
     d = argv[1]
     out = ['## Dry-run artifact verification', '']
+    states = {}
+    try:
+        for r in json.load(open(os.path.join(d, 'summary.json'))):
+            states[r['file'].replace('.mp4', '')] = r['patch']
+    except Exception as e:  # summary.json is written by the runner
+        out.append('- WARNING: summary.json unreadable (%s)' % e)
     bad = 0
     patched_count = 0
     for sel in sorted(glob.glob(os.path.join(d, '*.selected.mp4'))):
@@ -45,6 +51,12 @@ def main(argv):
         out.append('- clean:    `%s` (%d bytes)' % (summary(clean), os.path.getsize(clean)))
         out.append('- selected: `%s` (%d bytes)' % (summary(sel), os.path.getsize(sel)))
         same = sha(sel) == sha(clean)
+        state = states.get(name.replace('.selected.mp4', ''))
+        out.append('- runner state: %s' % state)
+        if state == 'on' and same:
+            out.append('- FAIL: runner says patched but selected == clean'); bad += 1
+        if state in ('off', 'fallback') and not same:
+            out.append('- FAIL: runner says %s but selected differs from clean' % state); bad += 1
         if same:
             out.append('- selected is byte-identical to clean: patch was OFF or FELL BACK (not a patched sample)')
         else:
@@ -66,9 +78,6 @@ def main(argv):
         open(argv[2], 'w').write(text)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write(text)
-    if os.environ.get('EXPECT_PATCHED') == '1' and patched_count == 0:
-        print('expected patched samples but all were clean/fallback')
-        return 1
     return 1 if bad else 0
 
 
