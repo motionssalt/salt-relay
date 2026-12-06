@@ -103,9 +103,9 @@ def validate(src, dst, require_second_parser=False):
         rc, out, err = _run(['ffmpeg', '-nostdin', '-v', 'error', '-i', dst, '-an', '-f', 'null', '-'])
         if rc != 0 or err.strip() or out.strip():
             return False, 'video decode produced output: rc=%d %s' % (rc, (err + out).strip()[:300])
-        # Audio: every frame, the four PCE frames included, must decode and print nothing. channelmap=map=0|1 keeps
+        # Audio: every frame, the four PCE frames included, must decode and print nothing. channelmap=map=0 (first channel only, valid for mono and 2-channel frames) keeps
         # libswresample from rejecting the PCE tail's (LFE+LFE2) channel layout, which would stop the decode early.
-        rc, out, err = _run(['ffmpeg', '-nostdin', '-v', 'error', '-i', dst, '-vn', '-af', 'channelmap=map=0|1', '-f', 'null', '-'])
+        rc, out, err = _run(['ffmpeg', '-nostdin', '-v', 'error', '-i', dst, '-vn', '-af', 'channelmap=map=0', '-f', 'null', '-'])
         if rc != 0 or err.strip() or out.strip():
             return False, 'audio decode produced output: rc=%d %s' % (rc, (err + out).strip()[:300])
         # Informational only: the plain command. Known to stop at the PCE tail on some ffmpeg builds (see METHOD.md).

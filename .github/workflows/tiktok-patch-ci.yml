@@ -18,3 +18,23 @@ jobs:
       - uses: ./.github/actions/setup-ffmpeg
       - name: Node tests (F1 final encode)
         run: node --test tests/final-encode.test.cjs
+
+  patch-tool:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/setup-ffmpeg
+      - name: Install second parsers (mutagen pinned, MP4Box)
+        run: |
+          pip install mutagen==1.47.0
+          sudo apt-get update -o Acquire::Retries=3 -qq
+          sudo apt-get install -y --no-install-recommends -qq gpac || echo "gpac unavailable, mutagen remains the second parser"
+          which MP4Box && MP4Box -version 2>&1 | head -1 || true
+      - name: Python tests (F2 patch tool)
+        env:
+          REQUIRE_SECOND_PARSER: '1'
+        run: python3 -W error::ResourceWarning -m unittest discover -s tests/tiktok_patch -v
