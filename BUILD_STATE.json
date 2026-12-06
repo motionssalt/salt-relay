@@ -89,5 +89,39 @@
     "warm_cached_retry_run_id": "40250825830"
   },
   "last_updated": "2026-10-26T00:46:00.000Z",
-  "last_session_note": "Completed F1-F6 implementation, 7/7 automated SQLite/Worker tests, remote D1 migration 0004 + backfill, Worker & Pages deployment, and live end-to-end dry-run verification (runs 40250665253 & 40250825830) with full cleanup."
+  "last_session_note": "Completed F1-F6 implementation, 7/7 automated SQLite/Worker tests, remote D1 migration 0004 + backfill, Worker & Pages deployment, and live end-to-end dry-run verification (runs 40250665253 & 40250825830) with full cleanup.",
+  "fix_round_1": {
+    "goal": "Change dashboard login password to the one Victor chose",
+    "status": "in_progress",
+    "queue": [
+      {
+        "id": "F0",
+        "title": "Setup and access check",
+        "status": "done",
+        "notes": "GitHub API 200; repo is PUBLIC; default branch main; clone via one-off http.extraheader works."
+      },
+      {
+        "id": "F1",
+        "title": "Find password storage and change it",
+        "status": "in_progress",
+        "notes": ""
+      },
+      {
+        "id": "F2",
+        "title": "Deploy and verify on live site",
+        "status": "pending",
+        "notes": ""
+      }
+    ],
+    "decisions": [
+      "Sandbox cannot reach api.cloudflare.com (network allowlist), so Worker secret changes run from a repo GitHub Actions workflow using Actions secrets.",
+      "Store new password as PBKDF2 hash (same pbkdf2:iter:salt:hash format worker/index.ts verifies) in Worker secret DASHBOARD_PASSWORD_HASH; remove plaintext DASHBOARD_PASSWORD secret; rotate SESSION_SECRET so old sessions die."
+    ],
+    "secrets_expected": [
+      "CLOUDFLARE_API_TOKEN",
+      "CLOUDFLARE_ACCOUNT_ID",
+      "NEW_DASHBOARD_PASSWORD"
+    ],
+    "last_updated": "2026-12-06T12:49:28.644082Z"
+  }
 }
