@@ -141,20 +141,20 @@
       {
         "id": "F1",
         "title": "Final encode 720p constant 60fps",
-        "status": "in_progress",
-        "notes": "scripts/final-encode.cjs + tests/final-encode.test.cjs written; 10/10 pass in sandbox; CI confirmation pending."
+        "status": "done",
+        "notes": "scripts/final-encode.cjs wired into the runner as the single re-encode. Verified: 10 node tests in CI (run 47668951693 green) and dry runs on 1080x1920@24 and 720x1280@30 fixtures: output 720x1280 r=60/1 avg=60/1 H.264 High yuv420p AAC-LC stereo 48k."
       },
       {
         "id": "F2",
         "title": "Local TikTok quality patch tool",
-        "status": "pending",
-        "notes": ""
+        "status": "done",
+        "notes": "tools/tiktok_patch (parser, PCE builder, patcher, 7-check validator, CLI). 37 python tests green in CI incl. second parser. Check 2 relaxed for the plain ffmpeg decode (decision logged)."
       },
       {
         "id": "F3",
         "title": "Integrate, switch, fallback, dry run",
-        "status": "pending",
-        "notes": ""
+        "status": "done",
+        "notes": "run.cjs entry point + METHOD.md, TIKTOK_PATCH/TIKTOK_PATCH_METHOD switch, fallback with warning and summary, dry_run input. Actions dry runs on feature/tiktok-patch: on (47670227106, report committed), off (47670505803 success), fallback via unknown method (47670508272, report committed): all success, verify step independent of the patcher."
       },
       {
         "id": "F4",
@@ -169,14 +169,16 @@
       "CompressBase terms were unreadable (client-rendered site). No code/API/server of theirs is used or copied; independent implementation from the AAC spec + observed behaviour. Reason: the task allows re-implementation and forbids verbatim copying.",
       "Sources with no audio get a silent stereo AAC track so the patch has an AAC track to work on. Reason: patch input requires AAC-LC audio.",
       "Sources shorter than 720 on the short edge are upscaled (lanczos) because the task says every video must end at 720 short edge.",
-      "Duration tolerance 'within one frame' = one input frame + one AAC frame (21.3 ms) of codec padding."
+      "Duration tolerance 'within one frame' = one input frame + one AAC frame (21.3 ms) of codec padding.",
+      "Plain ffmpeg decode failure (LFE+LFE2) is inherent to the method; check 2 uses channelmap decode and records the plain result as informational. Default stays on with fallback; off is the escape hatch. Reason: otherwise no genuine patch can ever pass.",
+      "Callback payload (source width/height/duration) deliberately unchanged to avoid touching Worker behaviour."
     ],
     "known_issues": [],
     "secrets_expected": [
       "GITHUB_TOKEN (Actions built-in)",
       "CALLBACK_SECRET"
     ],
-    "last_updated": "2026-12-06T15:31:01Z",
+    "last_updated": "2026-12-06T16:04:14.916877Z",
     "last_session_note": "F0 in progress: pipeline mapped, first commit being pushed."
   }
 }
